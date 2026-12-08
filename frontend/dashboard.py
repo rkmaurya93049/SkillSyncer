@@ -218,7 +218,8 @@ elif "Recruiter" in tab:
                 return "background-color: #fee2e2; color: #991b1b"
             return ""
 
-        styled_df = filtered.style.applymap(verdict_color, subset=["verdict"])
+        styler_fn = getattr(filtered.style, "map", None) or filtered.style.applymap
+        styled_df = styler_fn(verdict_color, subset=["verdict"])
 
         st.markdown("### 📁 Filtered Evaluations")
         st.dataframe(styled_df, use_container_width=True)

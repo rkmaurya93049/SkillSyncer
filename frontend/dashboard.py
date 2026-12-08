@@ -12,37 +12,90 @@ render_header()
 
 tab = st.selectbox("🔀 Switch View", ["🎓 Student Portal", "🧑‍💼 Recruiter Dashboard"])
 
-BASE_URL = os.getenv(
+def _get_config(key: str, default: str = "") -> str:
+    value = os.getenv(key)
+    if value:
+        return value.strip()
+    try:
+        secret_value = st.secrets.get(key, default)
+        return str(secret_value).strip() if secret_value else default
+    except Exception:
+        return default
+
+
+BASE_URL = _get_config(
     "SKILLSYNCER_API_URL",
     "https://rkmaurya-skillsyncer.hf.space",
 ).rstrip("/")
+API_KEY = _get_config("SKILLSYNCER_API_KEY")
 REQUEST_TIMEOUT = 90
 
 
-def _request_json(method: str, path: str, **kwargs):
+def _wake_backend() -> None:
     try:
-        response = requests.request(
-            method,
-            f"{BASE_URL}{path}",
-            timeout=REQUEST_TIMEOUT,
-            **kwargs,
-        )
-        response.raise_for_status()
-        return response.json()
-    except requests.RequestException as exc:
-        st.error(f"❌ Backend request failed: {exc}")
-        return None
-    except ValueError:
-        st.error("❌ Backend returned a non-JSON response.")
-        return None
+        requests.get(f"{BASE_URL}/health", timeout=75)
+    except requests.RequestException:
+        pass
+
+
+def _request_json(method: str, path: str, **kwargs):
+    headers = dict(kwargs.pop("headers", {}) or {})
+    if API_KEY:
+        headers["X-API-Key"] = API_KEY
+
+    for attempt in range(2):
+        try:
+            response = requests.request(
+                method,
+                f"{BASE_URL}{path}",
+                headers=headers,
+                timeout=REQUEST_TIMEOUT,
+                **kwargs,
+            )
+            if response.status_code in (502, 503, 504) and attempt == 0:
+                with st.spinner("⏳ Waking up backend server (free-tier cold start)..."):
+                    _wake_backend()
+                continue
+            response.raise_for_status()
+            return response.json()
+        except (requests.Timeout, requests.ConnectionError) as exc:
+            if attempt == 0:
+                with st.spinner("⏳ Waking up backend server (free-tier cold start)..."):
+                    _wake_backend()
+                continue
+            st.error(f"❌ Backend request failed: {exc}")
+            return None
+        except requests.HTTPError as exc:
+            detail = None
+            try:
+                detail = exc.response.json().get("detail")
+            except Exception:
+                pass
+            st.error(f"❌ Backend error ({exc.response.status_code}): {detail or exc}")
+            return None
+        except requests.RequestException as exc:
+            st.error(f"❌ Backend request failed: {exc}")
+            return None
+        except ValueError:
+            st.error("❌ Backend returned a non-JSON response.")
+            return None
+    return None
 
 
 def analyze_resume(jd_text, jd_file, resume_file):
     files = {
-        "resume_file": (resume_file.name, resume_file.getvalue(), resume_file.type),
+        "resume_file": (
+            resume_file.name,
+            resume_file.getvalue(),
+            resume_file.type or "application/octet-stream",
+        ),
     }
     if jd_file:
-        files["jd_file"] = (jd_file.name, jd_file.getvalue(), jd_file.type)
+        files["jd_file"] = (
+            jd_file.name,
+            jd_file.getvalue(),
+            jd_file.type or "application/octet-stream",
+        )
     else:
         files["jd_file"] = ("jd.txt", (jd_text or "").encode("utf-8"), "text/plain")
 

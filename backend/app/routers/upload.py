@@ -1,5 +1,6 @@
 from fastapi import APIRouter, File, HTTPException, UploadFile
 
+from ..security import validate_upload_size
 from ..services.jd_structuring import jd_structuring
 from ..services.parsing import extract_text
 
@@ -9,6 +10,7 @@ router = APIRouter(prefix="/upload", tags=["upload"])
 @router.post("/jd")
 async def upload_jd(file: UploadFile = File(...)):
     content = await file.read()
+    validate_upload_size(content, "Job description")
     result = extract_text(file.filename or "jd.txt", content)
 
     if result.get("filetype") == "unsupported":

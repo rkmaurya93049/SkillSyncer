@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from ..db.session import SessionLocal
 from ..models.evaluation import ResumeEvaluation
+from ..security import sanitize_csv_cell, validate_upload_size
 from ..services.jd_structuring import jd_structuring
 from ..services.parsing import extract_text
 from ..services.resume_matching import compute_hard_match
@@ -46,6 +47,9 @@ async def evaluate(
 ):
     jd_bytes = await jd_file.read()
     resume_bytes = await resume_file.read()
+
+    validate_upload_size(jd_bytes, "Job description")
+    validate_upload_size(resume_bytes, "Resume")
 
     jd_result = extract_text(jd_file.filename or "jd.txt", jd_bytes)
     resume_result = extract_text(resume_file.filename or "resume.txt", resume_bytes)
@@ -181,8 +185,17 @@ def export_csv(db: Session = Depends(get_db)):
     ])
     for r in records:
         writer.writerow([
-            r.id, r.jd_title, r.resume_filename, r.score, r.verdict, r.semantic_similarity,
-            r.must_have_score, r.nice_to_have_score, r.degree_match, r.experience_match, r.timestamp,
+            r.id,
+            sanitize_csv_cell(r.jd_title),
+            sanitize_csv_cell(r.resume_filename),
+            r.score,
+            sanitize_csv_cell(r.verdict),
+            r.semantic_similarity,
+            r.must_have_score,
+            r.nice_to_have_score,
+            sanitize_csv_cell(r.degree_match),
+            r.experience_match,
+            r.timestamp,
         ])
     output.seek(0)
     return StreamingResponse(

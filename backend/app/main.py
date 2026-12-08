@@ -1,11 +1,12 @@
 import os
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from .db.init_db import init_db
 from .routers import evaluation, upload
+from .security import verify_api_key
 
 
 @asynccontextmanager
@@ -35,8 +36,18 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.include_router(upload.router)
-app.include_router(evaluation.router)
+
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    return response
+
+
+app.include_router(upload.router, dependencies=[Depends(verify_api_key)])
+app.include_router(evaluation.router, dependencies=[Depends(verify_api_key)])
 
 
 @app.get("/")

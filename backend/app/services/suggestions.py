@@ -1,3 +1,4 @@
+import logging
 import os
 import re
 from functools import lru_cache
@@ -8,6 +9,7 @@ from langchain_google_genai import ChatGoogleGenerativeAI
 
 load_dotenv()
 
+logger = logging.getLogger(__name__)
 DEFAULT_GEMINI_MODEL = "gemini-3.7-flash"
 
 
@@ -130,4 +132,9 @@ Experience Suggestions:
         parsed["error"] = None
         return parsed
     except Exception as exc:
-        return _fallback_suggestions(missing_skills, role, error=str(exc))
+        logger.warning("Gemini suggestion generation failed: %s", exc)
+        return _fallback_suggestions(
+            missing_skills,
+            role,
+            error="Gemini service is currently unavailable; fallback suggestions were returned.",
+        )

@@ -18,7 +18,6 @@ A full-stack, zero-cost deployed resume evaluation platform that compares resume
 - **Backend API (Hugging Face Docker Space):** https://rkmaurya-skillsyncer.hf.space
 - **Interactive API Docs (Swagger UI):** https://rkmaurya-skillsyncer.hf.space/docs
 - **Health Check Endpoint:** https://rkmaurya-skillsyncer.hf.space/health
-- **Streamlit Dashboard (Alternative UI):** https://skillsyncer-jaqcpfaqy6p7xxmhpiihvd.streamlit.app/
 
 > **Tip for Visitors:** Open the [Live Web App](https://rkmaurya93049.github.io/SkillSyncer/) and click **"⚡ Load Sample Resume & JD"** to test an evaluation in one click. If the free-tier Hugging Face backend is waking from sleep, the top-right status badge automatically pings `/health` to wake it up.
 
@@ -60,10 +59,6 @@ SkillSyncer/
 │       ├── routers/
 │       ├── services/
 │       └── requirements.txt    # Full development dependencies
-├── frontend/
-│   ├── components/
-│   ├── dashboard.py            # Streamlit frontend
-│   └── requirements.txt
 └── README.md
 ```
 
@@ -123,30 +118,15 @@ uvicorn backend.app.main:app --reload --host 0.0.0.0 --port 8000
 
 Then open `http://localhost:8000/docs`.
 
-### Frontend
+### Frontend (`docs/`)
+
+Serve the static frontend locally with Python's built-in HTTP server:
 
 ```bash
-cd frontend
-pip install -r requirements.txt
+python -m http.server 3000 --directory docs
 ```
 
-Point the frontend to the backend if needed:
-
-Windows PowerShell:
-
-```powershell
-$env:SKILLSYNCER_API_URL="http://localhost:8000"
-streamlit run dashboard.py
-```
-
-macOS/Linux:
-
-```bash
-export SKILLSYNCER_API_URL="http://localhost:8000"
-streamlit run dashboard.py
-```
-
-If `SKILLSYNCER_API_URL` is not set, the frontend defaults to the existing SkillSyncer Hugging Face backend URL.
+Then open `http://localhost:3000`. To point it to a local backend, update `API_BASE` in `docs/app.js`.
 
 ## Deploy Backend on Hugging Face Spaces
 
@@ -237,7 +217,6 @@ DATABASE_URL=<SQLAlchemy database URL>
 | `SKILLSYNCER_DB_PATH` | No | SQLite file path |
 | `DATABASE_URL` | No | Full SQLAlchemy database URL; overrides SQLite path |
 | `CORS_ORIGINS` | No | Comma-separated allowed origins; defaults to `*` |
-| `SKILLSYNCER_API_URL` | Frontend only | Backend base URL used by Streamlit |
 
 ## Important Deployment Fixes Included
 

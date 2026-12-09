@@ -8,38 +8,53 @@ app_port: 7860
 pinned: false
 ---
 
-# SkillSyncer / RelevAI — Resume Relevance Checker
+# SkillSyncer — AI-Powered Resume Relevance Studio
 
-A full-stack resume-evaluation project that compares resumes with job descriptions, calculates relevance scores, stores evaluation history, and generates improvement suggestions.
+A full-stack, zero-cost deployed resume evaluation platform that compares resumes against job descriptions using rule-based matching, MiniLM semantic similarity, and Gemini AI improvement suggestions.
+
+## Live Demo & Verification Links
+
+- **Live Web Application (GitHub Pages — Fast, Always On):** https://rkmaurya93049.github.io/SkillSyncer/
+- **Backend API (Hugging Face Docker Space):** https://rkmaurya-skillsyncer.hf.space
+- **Interactive API Docs (Swagger UI):** https://rkmaurya-skillsyncer.hf.space/docs
+- **Health Check Endpoint:** https://rkmaurya-skillsyncer.hf.space/health
+- **Streamlit Dashboard (Alternative UI):** https://skillsyncer-jaqcpfaqy6p7xxmhpiihvd.streamlit.app/
+
+> **Tip for Visitors:** Open the [Live Web App](https://rkmaurya93049.github.io/SkillSyncer/) and click **"⚡ Load Sample Resume & JD"** to test an evaluation in one click. If the free-tier Hugging Face backend is waking from sleep, the top-right status badge automatically pings `/health` to wake it up.
 
 ## Architecture
 
 ```text
-Streamlit frontend
+GitHub Pages Frontend (docs/ — HTML, CSS, Vanilla JS)
       |
-      | HTTP / multipart uploads
+      | HTTPS / multipart uploads (CORS + rate-limited)
       v
-FastAPI backend (Hugging Face Docker Space)
+FastAPI Backend (Hugging Face Docker Space, port 7860)
       |
-      +-- PDF/DOCX parsing
-      +-- rule-based requirement matching
-      +-- MiniLM semantic similarity
-      +-- weighted relevance scoring
-      +-- Gemini-powered suggestions (optional fallback available)
-      +-- SQLite evaluation history
+      +-- PDF/DOCX/TXT parsing (10 MB upload guard)
+      +-- Rule-based requirement & degree matching
+      +-- MiniLM semantic similarity (all-MiniLM-L6-v2)
+      +-- Weighted relevance scoring (High / Medium / Low)
+      +-- Gemini AI suggestions (automatic fallback: 3.7-flash -> 3.5-flash -> 3.5-flash-lite)
+      +-- SQLite evaluation history (X-API-Key protected recruiter routes + CSV export)
 ```
 
 ## Repository Structure
 
 ```text
 SkillSyncer/
+├── docs/                       # Static SaaS frontend (hosted on GitHub Pages)
+│   ├── index.html
+│   ├── styles.css
+│   └── app.js
 ├── Dockerfile                  # Hugging Face Docker Space backend
 ├── .dockerignore
 ├── backend/
 │   ├── .env.example
 │   ├── requirements-hf.txt     # Minimal HF runtime dependencies
 │   └── app/
-│       ├── main.py             # FastAPI entry point
+│       ├── main.py             # FastAPI entry point + CORS & security headers
+│       ├── security.py         # X-API-Key auth, per-IP rate limiting, upload & CSV guards
 │       ├── db/
 │       ├── models/
 │       ├── routers/
@@ -215,7 +230,10 @@ DATABASE_URL=<SQLAlchemy database URL>
 | Variable | Required | Purpose |
 |---|---:|---|
 | `GEMINI_API_KEY` | For AI suggestions | Gemini API credential |
-| `GEMINI_MODEL` | No | Gemini model override; defaults to `gemini-3.7-flash` |
+| `GEMINI_MODEL` | No | Gemini model override; defaults to `gemini-3.7-flash` (with automatic `3.5-flash` fallback) |
+| `SKILLSYNCER_API_KEY` | No | Protects recruiter history & export endpoints via `X-API-Key` |
+| `MAX_UPLOAD_MB` | No | Max file upload size in MB (default `10`) |
+| `RATE_LIMIT_PER_MIN` | No | Per-IP rate limit on evaluation endpoints (default `12`) |
 | `SKILLSYNCER_DB_PATH` | No | SQLite file path |
 | `DATABASE_URL` | No | Full SQLAlchemy database URL; overrides SQLite path |
 | `CORS_ORIGINS` | No | Comma-separated allowed origins; defaults to `*` |

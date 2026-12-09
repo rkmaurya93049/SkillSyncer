@@ -11,20 +11,22 @@ load_dotenv()
 
 logger = logging.getLogger(__name__)
 DEFAULT_GEMINI_MODEL = "gemini-3.7-flash"
+FALLBACK_GEMINI_MODELS = ("gemini-3.5-flash", "gemini-3.5-flash-lite")
 
 
-@lru_cache(maxsize=1)
-def get_model():
+@lru_cache(maxsize=4)
+def get_model(model_name: str | None = None):
     api_key = os.getenv("GEMINI_API_KEY")
     if not api_key:
         return None
 
+    chosen = model_name or os.getenv("GEMINI_MODEL", DEFAULT_GEMINI_MODEL)
     return ChatGoogleGenerativeAI(
-        model=os.getenv("GEMINI_MODEL", DEFAULT_GEMINI_MODEL),
+        model=chosen,
         temperature=0.1,
         max_output_tokens=1000,
-        timeout=25,
-        max_retries=1,
+        timeout=15,
+        max_retries=0,
         api_key=api_key,
     )
 
@@ -100,8 +102,8 @@ def _fallback_suggestions(missing_skills: list, role: str, error: str | None = N
 
 
 def generate_suggestions(missing_skills: list, role: str, score: float | None = None) -> dict:
-    model = get_model()
-    if model is None:
+    primary = os.getenv("GEMINI_MODEL", DEFAULT_GEMINI_MODEL)
+    if not os.getenv("GEMINI_API_KEY"):
         return _fallback_suggestions(
             missing_skills,
             role,
@@ -125,18 +127,24 @@ Experience Suggestions:
 - bullet points
 """
 
-    try:
-        response = model.invoke(prompt)
-        response_text = _content_to_text(response.content)
-        parsed = parse_suggestion(response_text)
-        if not any(parsed.values()):
-            return _fallback_suggestions(missing_skills, role, error="Gemini returned an unparseable response.")
-        parsed["error"] = None
-        return parsed
-    except Exception as exc:
-        logger.warning("Gemini suggestion generation failed: %s", exc)
-        return _fallback_suggestions(
-            missing_skills,
-            role,
-            error="Gemini service is currently unavailable; fallback suggestions were returned.",
-        )
+    candidate_models = [primary, *(m for m in FALLBACK_GEMINI_MODELS if m != primary)]
+    for model_name in candidate_models:
+        model = get_model(model_name)
+        if model is None:
+            continue
+        try:
+            response = model.invoke(prompt)
+            response_text = _content_to_text(response.content)
+            parsed = parse_suggestion(response_text)
+            if any(parsed.values()):
+                parsed["error"] = None
+                return parsed
+            logger.warning("Gemini model %s returned unparseable response.", model_name)
+        except Exception as exc:
+            logger.warning("Gemini suggestion generation failed (%s): %s", model_name, exc)
+
+    return _fallback_suggestions(
+        missing_skills,
+        role,
+        error="Gemini service is currently unavailable; fallback suggestions were returned.",
+    )

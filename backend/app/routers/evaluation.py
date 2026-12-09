@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from ..db.session import SessionLocal
 from ..models.evaluation import ResumeEvaluation
-from ..security import sanitize_csv_cell, validate_upload_size
+from ..security import rate_limit, sanitize_csv_cell, validate_upload_size, verify_api_key
 from ..services.jd_structuring import jd_structuring
 from ..services.parsing import extract_text
 from ..services.resume_matching import compute_hard_match
@@ -39,7 +39,7 @@ def _validate_extraction(result: dict, label: str) -> None:
         )
 
 
-@router.post("/")
+@router.post("/", dependencies=[Depends(rate_limit)])
 async def evaluate(
     jd_file: UploadFile = File(...),
     resume_file: UploadFile = File(...),
@@ -108,7 +108,7 @@ async def evaluate(
     }
 
 
-@router.get("/history")
+@router.get("/history", dependencies=[Depends(verify_api_key)])
 def get_history(
     verdict: str | None = Query(None),
     min_score: float | None = Query(None),
@@ -150,7 +150,7 @@ def get_history(
     ]
 
 
-@router.get("/export/json")
+@router.get("/export/json", dependencies=[Depends(verify_api_key)])
 def export_json(db: Session = Depends(get_db)):
     records = db.query(ResumeEvaluation).order_by(ResumeEvaluation.timestamp.desc()).all()
     return [
@@ -174,7 +174,7 @@ def export_json(db: Session = Depends(get_db)):
     ]
 
 
-@router.get("/export/csv")
+@router.get("/export/csv", dependencies=[Depends(verify_api_key)])
 def export_csv(db: Session = Depends(get_db)):
     records = db.query(ResumeEvaluation).order_by(ResumeEvaluation.timestamp.desc()).all()
     output = StringIO()
@@ -205,7 +205,7 @@ def export_csv(db: Session = Depends(get_db)):
     )
 
 
-@router.get("/{id}")
+@router.get("/{id}", dependencies=[Depends(verify_api_key)])
 def get_evaluation_by_id(id: int, db: Session = Depends(get_db)):
     record = db.query(ResumeEvaluation).filter(ResumeEvaluation.id == id).first()
     if not record:

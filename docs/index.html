@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SkillSyncer — AI-Powered Resume Evaluator</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <span class="logo">🧠</span>
+        <div>
+          <h1>SkillSyncer</h1>
+          <p class="subtitle">AI-Powered Resume Evaluator · Team Solo Leveler</p>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <span id="apiStatus" class="status-pill status-checking" title="Backend API status">
+          <span class="dot"></span>
+          <span id="apiStatusText">Checking API...</span>
+        </span>
+        <nav class="nav-links">
+          <a href="https://www.linkedin.com/in/raushan-kumar-74209b253/" target="_blank" rel="noopener noreferrer">LinkedIn</a>
+          <a href="https://github.com/rkmaurya93049/SkillSyncer" target="_blank" rel="noopener noreferrer">GitHub</a>
+          <a href="https://www.kaggle.com/rkmaurya93" target="_blank" rel="noopener noreferrer">Kaggle</a>
+        </nav>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <div class="tabs" role="tablist">
+      <button id="tabStudent" class="tab-btn active" role="tab" aria-selected="true">🎓 Student Portal</button>
+      <button id="tabRecruiter" class="tab-btn" role="tab" aria-selected="false">🧑‍💼 Recruiter Dashboard</button>
+    </div>
+
+    <!-- Student Portal -->
+    <section id="panelStudent" class="panel">
+      <div class="grid-2">
+        <div class="card">
+          <h2>📁 Upload Your Resume</h2>
+          <p class="hint">Supported formats: PDF, DOCX, TXT (max 10 MB)</p>
+          <label class="dropzone" for="resumeInput" id="resumeDropzone">
+            <input type="file" id="resumeInput" accept=".pdf,.docx,.txt" hidden />
+            <div class="dropzone-content">
+              <span class="drop-icon">📄</span>
+              <span id="resumeFileName">Click to choose resume or drag &amp; drop</span>
+            </div>
+          </label>
+        </div>
+
+        <div class="card">
+          <div class="card-header-row">
+            <h2>📝 Job Description</h2>
+            <div class="segmented">
+              <button type="button" id="jdModeTextBtn" class="seg-btn active">Paste Text</button>
+              <button type="button" id="jdModeFileBtn" class="seg-btn">Upload File</button>
+            </div>
+          </div>
+
+          <div id="jdTextWrap">
+            <textarea id="jdTextInput" rows="7" placeholder="Paste job description text here..."></textarea>
+          </div>
+
+          <div id="jdFileWrap" class="hidden">
+            <p class="hint">Supported formats: PDF, DOCX, TXT (max 10 MB)</p>
+            <label class="dropzone" for="jdFileInput" id="jdDropzone">
+              <input type="file" id="jdFileInput" accept=".pdf,.docx,.txt" hidden />
+              <div class="dropzone-content">
+                <span class="drop-icon">📋</span>
+                <span id="jdFileName">Click to choose JD file or drag &amp; drop</span>
+              </div>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="actions-bar">
+        <button id="evaluateBtn" class="btn-primary">🚀 Evaluate Resume</button>
+        <span id="evaluateHint" class="hint"></span>
+      </div>
+
+      <div id="studentError" class="alert alert-error hidden"></div>
+
+      <section id="resultSection" class="card result-card hidden">
+        <div class="result-header">
+          <div>
+            <h2 id="resultTitle">Evaluation Result</h2>
+            <p id="resultMeta" class="hint"></p>
+          </div>
+          <span id="verdictBadge" class="verdict-badge">—</span>
+        </div>
+
+        <div class="score-bar-wrap">
+          <div class="score-bar-labels">
+            <span>Overall Relevance Score</span>
+            <strong id="scoreText">0%</strong>
+          </div>
+          <div class="progress-track">
+            <div id="scoreBar" class="progress-fill" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <div class="metrics-grid">
+          <div class="metric-box">
+            <span class="metric-label">Semantic Similarity</span>
+            <strong id="mSemantic">—</strong>
+          </div>
+          <div class="metric-box">
+            <span class="metric-label">Must-Have Match</span>
+            <strong id="mMustHave">—</strong>
+          </div>
+          <div class="metric-box">
+            <span class="metric-label">Nice-to-Have Match</span>
+            <strong id="mNiceHave">—</strong>
+          </div>
+          <div class="metric-box">
+            <span class="metric-label">Degree Match</span>
+            <strong id="mDegree">—</strong>
+          </div>
+        </div>
+
+        <div id="missingWrap" class="missing-wrap hidden">
+          <h3>Missing Must-Have Skills</h3>
+          <div id="missingSkills" class="pill-list"></div>
+        </div>
+
+        <div class="suggestions-grid">
+          <div class="sug-box">
+            <h3>🔧 Resume Fixes</h3>
+            <ul id="sugFixes"></ul>
+          </div>
+          <div class="sug-box">
+            <h3>🛠️ Skills to Add</h3>
+            <ul id="sugSkills"></ul>
+          </div>
+          <div class="sug-box">
+            <h3>💼 Experience Suggestions</h3>
+            <ul id="sugExp"></ul>
+          </div>
+        </div>
+        <p id="fallbackNotice" class="hint hidden"></p>
+      </section>
+    </section>
+
+    <!-- Recruiter Dashboard -->
+    <section id="panelRecruiter" class="panel hidden">
+      <div class="card">
+        <div class="recruiter-top">
+          <div>
+            <h2>📊 Recruiter Dashboard</h2>
+            <p class="hint">View, filter, and export past resume evaluations.</p>
+          </div>
+          <div class="auth-box">
+            <input type="password" id="apiKeyInput" placeholder="Recruiter API Key" autocomplete="off" />
+            <button id="loadHistoryBtn" class="btn-primary">Load History</button>
+            <button id="exportCsvBtn" class="btn-secondary">Export CSV</button>
+          </div>
+        </div>
+
+        <div id="recruiterError" class="alert alert-error hidden"></div>
+
+        <div class="filters-row">
+          <input type="text" id="filterSearch" placeholder="🔍 Search resume filename..." />
+          <select id="filterVerdict">
+            <option value="All">All Verdicts</option>
+            <option value="High">High</option>
+            <option value="Medium">Medium</option>
+            <option value="Low">Low</option>
+          </select>
+          <select id="filterJdTitle">
+            <option value="All">All JD Titles</option>
+          </select>
+          <div class="min-score-wrap">
+            <label for="filterMinScore">Min Score: <strong id="minScoreVal">0</strong>%</label>
+            <input type="range" id="filterMinScore" min="0" max="100" value="0" />
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table id="historyTable">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>JD Title</th>
+                <th>Resume Filename</th>
+                <th>Score</th>
+                <th>Verdict</th>
+                <th>Timestamp</th>
+              </tr>
+            </thead>
+            <tbody id="historyBody">
+              <tr><td colspan="6" class="empty-cell">Enter Recruiter API Key and click "Load History".</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="detailCard" class="card hidden">
+        <div class="result-header">
+          <div>
+            <h2 id="detailTitle">Evaluation Detail</h2>
+            <p id="detailMeta" class="hint"></p>
+          </div>
+          <span id="detailVerdict" class="verdict-badge">—</span>
+        </div>
+        <div id="detailMissingWrap" class="missing-wrap hidden">
+          <h3>Missing Must-Have Skills</h3>
+          <div id="detailMissing" class="pill-list"></div>
+        </div>
+        <div class="sug-box">
+          <h3>🔧 Suggestions</h3>
+          <ul id="detailFixes"></ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    Built with ❤️ by Team Solo Leveler ·
+    <a href="https://github.com/rkmaurya93049/SkillSyncer" target="_blank" rel="noopener noreferrer">GitHub</a>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

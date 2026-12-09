@@ -3,6 +3,7 @@ from datetime import datetime
 from io import StringIO
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
@@ -59,10 +60,13 @@ async def evaluate(
 
     jd_struct = jd_structuring(jd_result["raw_text"], jd_result["sections"])
     hard_features = compute_hard_match(jd_struct, resume_result["sections"])
-    semantic_score = compute_semantic_similarity(jd_result["raw_text"], resume_result["raw_text"])
+    semantic_score = await run_in_threadpool(
+        compute_semantic_similarity, jd_result["raw_text"], resume_result["raw_text"]
+    )
     hard_features["semantic_similarity"] = semantic_score
     score_result = compute_score(hard_features)
-    suggestions = generate_suggestions(
+    suggestions = await run_in_threadpool(
+        generate_suggestions,
         missing_skills=hard_features["missing_must_have"],
         role=jd_struct["title"],
         score=score_result["final_score"],

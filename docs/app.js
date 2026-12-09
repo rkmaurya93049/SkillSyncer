@@ -90,17 +90,30 @@ async function checkBackendHealth() {
 
 checkBackendHealth();
 
-async function fetchWithWakeup(url, options = {}) {
+async function fetchWithWakeup(url, options = {}, timeoutMs = 60000) {
+  const withTimeout = async (targetUrl, opts) => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      return await fetch(targetUrl, { ...opts, signal: controller.signal });
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
   try {
-    const res = await fetch(url, options);
+    const res = await withTimeout(url, options);
     if (res.status === 502 || res.status === 503 || res.status === 504) {
-      await fetch(`${API_BASE}/health`);
-      return await fetch(url, options);
+      await withTimeout(`${API_BASE}/health`, {}).catch(() => {});
+      return await withTimeout(url, options);
     }
     return res;
   } catch (err) {
-    await fetch(`${API_BASE}/health`).catch(() => {});
-    return await fetch(url, options);
+    if (err.name === "AbortError") {
+      throw new Error("Request timed out. Please try again.");
+    }
+    await withTimeout(`${API_BASE}/health`, {}).catch(() => {});
+    return await withTimeout(url, options);
   }
 }
 
